@@ -1,0 +1,2 @@
+# 统一用 LF，避免 Windows 下 CRLF 造成每次重建都出现假差异
+* text=auto eol=lf

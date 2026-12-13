@@ -1,0 +1,34 @@
+name: 题库自动同步
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"   # 每周一 03:17 UTC = 北京时间 11:17
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 拉最新客户端 XML 并重建
+        shell: pwsh
+        run: ./import-xml.ps1 -Rebuild -Repo "${{ github.repository }}" -GameVer "v37.4" -GameDate "2026-12-08"
+
+      - name: 有变化就提交
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name  "bqtj-bot"
+            git config user.email "bqtj-bot@users.noreply.github.com"
+            git add -A
+            git commit -m "chore: 自动同步题库 $(date -u +%F)"
+            git push
+          else
+            echo "题库无变化，跳过提交"
+          fi
+
+      - name: 让 jsDelivr 缓存失效
+        run: curl -s "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/data.json" || true
