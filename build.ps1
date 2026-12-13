@@ -1,10 +1,7 @@
 ﻿# 重新生成：题库 CSV / Markdown / 速查页 HTML / data.json（在线自更新用）
 # 数据源：爆枪突击_每日问答题库.csv（主库）+ 补充题库_机制题.txt（第七卷，题目|正确答案|干扰项）
-# 用法：powershell -NoProfile -ExecutionPolicy Bypass -File bqtj\build.ps1
-#       发布时加仓库名（让 HTML 知道去哪拉最新题库）：
-#       ... -File bqtj\build.ps1 -Repo 你的用户名/bqtj-data
 param(
-    [string]$Repo     = 'YOURNAME/bqtj-data',   # ← 改成你的 GitHub 用户名/仓库名，否则在线自更新不生效
+    [string]$Repo     = 'AgingFaloon/bqtj-data',   # ← 改成你的 GitHub 用户名/仓库名，否则在线自更新不生效
     [string]$GameVer  = 'v37.4',
     [string]$GameDate = '2026-12-08'
 )
@@ -19,7 +16,6 @@ $indexPath = Join-Path $base 'index.html'
 
 $label = @{ 'life'='第一卷'; 'life2'='第二卷'; 'life3'='第三卷'; 'life4'='第四卷'; 'life5'='第五卷'; 'life6'='第六卷'; 'other'='第七卷（机制补充）' }
 
-# PowerShell 5.1 的 UTF8 带 BOM，7.x 的不带；CSV 必须带 BOM（Excel 直读中文不乱码）
 $utf8bom = if ($PSVersionTable.PSVersion.Major -ge 6) { 'utf8BOM' } else { 'UTF8' }
 
 # 1. 读主库
@@ -57,11 +53,9 @@ foreach ($r in $uniq) { $i++; $r | Add-Member -NotePropertyName 序号 -NoteProp
 "主库 $mainCount 题 + 补充 $extraCount 题 -> 去重后 $($uniq.Count) 题"
 $uniq | Group-Object 分卷 | ForEach-Object { "  $($_.Name): $($_.Count)" }
 
-# 4. 写 CSV（UTF-8 带 BOM，Excel 直接读）
 $uniq | Select-Object 序号,分卷,出题人,题目,正确答案,其他选项,正确答案数,选项总数 |
     Export-Csv -LiteralPath $csvPath -NoTypeInformation -Encoding $utf8bom
 
-# 5. 写 Markdown
 $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine("# 爆枪突击 · 每日问答题库（全 $($uniq.Count) 题）")
 [void]$sb.AppendLine('')
@@ -96,16 +90,11 @@ if (Test-Path $htmlPath) {
         $v = $label[$_.分卷]; if (-not $v) { $v = $_.分卷 }
         [pscustomobject]@{ t=[string]$_.题目; c=[string]$_.正确答案; w=[string]$_.其他选项; v=[string]$v; n=[string]$_.序号 }
     }
-    # PS 5.1 会把 < > & 转义成 \u003c / \u003e / \u0026，PS 7 不转义。
-    # 不统一的话，本地（5.1）和 GitHub Actions（7.x）会互相覆盖同一行，每次提交都产生假差异。
-    # 这里统一还原成原字符，再把 </ 转义（防止提前闭合 <script>）。
+
     $json = ConvertTo-Json -InputObject @($items) -Compress -Depth 4
     $json = $json -replace '(?i)\\u003c', '<' -replace '(?i)\\u003e', '>' -replace '(?i)\\u0026', '&'
     $json = $json -replace '</', '<\/'
 
-    # 6a. data.json —— 在线自更新时拉的就是这个文件
-    # 题目内容没变就沿用旧时间戳，否则 Actions 每周都会产生一个只改时间戳的空提交
-    # 用 UTC，免得本地（UTC+8）和 GitHub Actions（UTC）的时间戳看起来差 8 小时对不上
     $generated = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm') + ' UTC'
     if (Test-Path $dataPath) {
         try {
@@ -134,7 +123,6 @@ if (Test-Path $htmlPath) {
         "https://$owner.github.io/$name/data.json"
     ) | ForEach-Object { '"' + $_ + '"' }
 
-    # 用拼接而不是 here-string：题库文本万一含 $ 也不会被 PowerShell 解析
     $block = "/*<<DATA>>*/`n" +
              "const VER = `"$ver`";`n" +
              "const BASE = " + $json + ";`n" +
@@ -143,7 +131,7 @@ if (Test-Path $htmlPath) {
              "/*<</DATA>>*/"
 
     $html = [IO.File]::ReadAllText($htmlPath, [Text.Encoding]::UTF8)
-    # 保证 esc 能处理数字/空值（老版本写法在渲染序号时会抛错，导致列表空白）
+
     $html = $html.Replace("const esc = s => s.replace(", "const esc = s => String(s == null ? '' : s).replace(")
     if ($html -match '/\*<<DATA>>\*/') {
         $rx = [regex]::new('(?s)/\*<<DATA>>\*/.*?/\*<</DATA>>\*/')
