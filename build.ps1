@@ -1,7 +1,6 @@
-﻿# 重新生成：题库 CSV / Markdown / 速查页 HTML / data.json（在线自更新用）
-# 数据源：爆枪突击_每日问答题库.csv（主库）+ 补充题库_机制题.txt（第七卷，题目|正确答案|干扰项）
+﻿# 数据源：爆枪突击_每日问答题库.csv（主库）+ 补充题库_机制题.txt（第七卷，题目|正确答案|干扰项）
 param(
-    [string]$Repo     = 'AgingFaloon/bqtj-data',   # ← 改成你的 GitHub 用户名/仓库名，否则在线自更新不生效
+    [string]$Repo     = 'AgingFaloon/bqtj-data',
     [string]$GameVer  = 'v37.4',
     [string]$GameDate = '2026-12-08'
 )
@@ -144,7 +143,7 @@ if (Test-Path $htmlPath) {
     "HTML 已更新：$htmlPath"
     "data.json 已生成：$dataPath（$($uniq.Count) 题，$ver）"
 
-    # 6c. index.html —— 给 GitHub Pages 直接当首页用，省得手动改名
+    # 6c. index.html —— 给 GitHub Pages 直接当首页用
     Copy-Item -LiteralPath $htmlPath -Destination $indexPath -Force
     "index.html 已同步（GitHub Pages 首页）"
 
