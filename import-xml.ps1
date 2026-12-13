@@ -1,5 +1,4 @@
-﻿# 从游戏客户端 XML 重新生成题库源文件（取代手工整理）
-#   xml/250_XMLOut_lifeAskClass.bin   -> 爆枪突击_每日问答题库.csv   的主库部分（六卷 541 题）
+﻿#   xml/250_XMLOut_lifeAskClass.bin   -> 爆枪突击_每日问答题库.csv   的主库部分（六卷 541 题）
 #   xml/91_XMLOut_otherAskClass.bin   -> 补充题库_机制题.txt          （第七卷机制题 76 题）
 #
 # 用法：
@@ -28,7 +27,7 @@ $txtPath   = Join-Path $base '补充题库_机制题.txt'
 
 $RepoData = 'zzl-Jiang/bqtj-wiki-tools'
 function Get-Sources([string]$rel) {
-    # 顺序：jsDelivr（大陆可达）→ ghproxy 镜像 → raw（GitHub Actions 上最快）
+    # 顺序：jsDelivr→ ghproxy 镜像 → raw
     @(
         "https://cdn.jsdelivr.net/gh/$RepoData@main/xml/$rel"
         "https://ghproxy.net/https://raw.githubusercontent.com/$RepoData/main/xml/$rel"
@@ -73,7 +72,7 @@ function Convert-AskXml {
 
         $author = ''
         $am = [regex]::Match($attrs, 'author="([^"]*)"')
-        # 故意不 Trim：部分作者名带首尾空格（如 "『小可爱』沧海 "），要与历史 CSV 保持一致
+        #不Trim的原因是部分作者名带首尾空格（如 "『小可爱』沧海 "），要与历史 CSV 保持一致
         if ($am.Success) { $author = $am.Groups[1].Value }
 
         $tm = [regex]::Match($body, '(?s)<title>(.*?)</title>')
@@ -140,7 +139,6 @@ if ($doOther) {
                        -LocalGlob '原始数据_otherAskClass_*.xml' `
                        -CachePath (Join-Path $base '原始数据_otherAskClass_最新.xml')
     $recs = Convert-AskXml $text
-    # 该文件只写「题目|正确答案|干扰项」，一行一题（build.ps1 按这个格式读）
     $lines = @($recs | ForEach-Object { $_.题目 + '|' + $_.正确答案 + '|' + $_.其他选项 })
 
     if ($Verify) {
