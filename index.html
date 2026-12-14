@@ -77,6 +77,7 @@ function autoSrc(){
   var out = [];
   var h = (typeof location !== 'undefined' && location.hostname) ? location.hostname : '';
   var seg = (typeof location !== 'undefined' && location.pathname) ? location.pathname.split('/').filter(Boolean) : [];
+  // 部署在 GitHub Pages 上时自动推断
   if (/\.github\.io$/i.test(h) && seg.length) out.push('https://' + h + '/' + seg[0] + '/data.json');
   return out;
 }
