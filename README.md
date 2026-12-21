@@ -1,11 +1,14 @@
 # 爆枪突击 · 每日问答速查
 
-《爆枪突击》（原名《爆枪英雄》）客户端问答题库，共 617 题：
+《爆枪突击》（原名《爆枪英雄》）客户端问答题库 + 手加机制题，共 619 题：
 
 - **第一卷~第六卷**：`XMLOut_lifeAskClass`（每日问答）
 - **第七卷**：`XMLOut_otherAskClass`（机制题）
+- **手加题库**：`手加题库.txt`（从游戏里看到、XML 没收录的题）
 
 数据由游戏客户端 XML 导出，每道题含**题干、正确答案、干扰项、分卷**，多选题会标出全部正确项。
+
+另有**英雄技能效果速查**：页面搜索框里输入技能名或效果（如「减少弹药消耗」「回复生命值」），会列出具有 / 不具有该效果的英雄技能，用来答“以下哪个英雄技能不具有X效果”这类题（数据来自客户端 `heroSkillClass` 等技能表的 `effectInfoArr`）。
 
 ## 在线打开
 
@@ -21,9 +24,10 @@ https://AgingFaloon.github.io/bqtj-data/
 | `data.json` | 题库数据，`{ver, generated, count, items}` |
 | `爆枪突击_每日问答题库.csv` | 完整表（UTF-8 带 BOM，Excel 可直开） |
 | `爆枪突击_每日问答题库.md` | 分卷可读版 |
-| `import-xml.ps1` | 从客户端 XML 重新生成主库 CSV |
+| `手加题库.txt` | 人工补充题（不会被自动同步覆盖） |
+| `英雄技能效果.txt` | 英雄技能 → 效果标签对照表 |
+| `import-xml.ps1` | 从客户端 XML 重新生成主库 CSV / 机制题 txt |
 | `build.ps1` | 重建 CSV / MD / data.json / HTML |
-| `publish.ps1` | 发布前一键重建 + 自检 |
 
 ## 更新
 
@@ -35,7 +39,7 @@ https://AgingFaloon.github.io/bqtj-data/
 pwsh -File ./import-xml.ps1 -Rebuild -Repo AgingFaloon/bqtj-data
 ```
 
-题量以 `build.ps1` 打印的统计为准；加题也可以直接改 `补充题库_机制题.txt`（格式 `题目|正确答案|干扰项 / 干扰项`）再跑 `build.ps1`。
+题量以 `build.ps1` 打印的统计为准；XML 里没有的题，写进 `手加题库.txt`（格式 `题目|正确答案|干扰项 / 干扰项`）再跑 `build.ps1`。注意别改 `补充题库_机制题.txt`——它会被 `import-xml.ps1` 自动覆盖。
 
 ## 来源与版权
 
