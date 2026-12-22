@@ -165,6 +165,15 @@ if ($Verify -and $fail -gt 0) { "结果：有 $fail 处校验失败"; exit 1 }
 if ($Rebuild -and -not $Verify) {
     # Linux/PS7 上没有 powershell.exe，只有 pwsh
     $hostExe = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh' } else { 'powershell' }
+
+    # 顺带刷新英雄技能效果表（失败不阻塞：保留旧表也照样能重建题库）
+    $skillScript = Join-Path $base 'import-skills.ps1'
+    if (Test-Path $skillScript) {
+        "---- 同步英雄技能效果表 ----"
+        & $hostExe -NoProfile -ExecutionPolicy Bypass -File $skillScript
+        if ($LASTEXITCODE -ne 0) { "警告：英雄技能效果表同步失败（exit $LASTEXITCODE），保留旧表继续重建" }
+    }
+
     $bargs = @('-NoProfile','-ExecutionPolicy','Bypass','-File', (Join-Path $base 'build.ps1'),
                '-GameVer', $GameVer, '-GameDate', $GameDate)
     if ($Repo) { $bargs += @('-Repo', $Repo) }

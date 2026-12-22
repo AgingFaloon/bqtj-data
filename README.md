@@ -27,11 +27,12 @@ https://AgingFaloon.github.io/bqtj-data/
 | `手加题库.txt` | 人工补充题（不会被自动同步覆盖） |
 | `英雄技能效果.txt` | 英雄技能 → 效果标签对照表 |
 | `import-xml.ps1` | 从客户端 XML 重新生成主库 CSV / 机制题 txt |
+| `import-skills.ps1` | 从客户端 XML 重新生成英雄技能效果表 |
 | `build.ps1` | 重建 CSV / MD / data.json / HTML |
 
 ## 更新
 
-题库随游戏版本变化。GitHub Actions 每周自动拉取最新客户端 XML 并重建（`.github/workflows/update.yml`），也可以手动触发。
+题库随游戏版本变化。GitHub Actions 每周自动拉取最新客户端 XML 并重建（`.github/workflows/update.yml`），也会顺带刷新英雄技能效果表（`import-xml.ps1 -Rebuild` 会自动调用 `import-skills.ps1`）；也可以手动触发。
 
 本地手动更新：
 
