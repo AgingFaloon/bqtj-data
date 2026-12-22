@@ -1,10 +1,8 @@
-﻿# 重新生成：题库 CSV / Markdown / 速查页 HTML / data.json（在线自更新用）
+# 重新生成：题库 CSV / Markdown / 速查页 HTML / data.json（在线自更新用）
 # 数据源：爆枪突击_每日问答题库.csv（主库）+ 补充题库_机制题.txt（第七卷，题目|正确答案|干扰项）
-# 用法：powershell -NoProfile -ExecutionPolicy Bypass -File bqtj\build.ps1
-#       发布时加仓库名（让 HTML 知道去哪拉最新题库）：
-#       ... -File bqtj\build.ps1 -Repo 你的用户名/bqtj-data
+
 param(
-    [string]$Repo     = 'AgingFaloon/bqtj-data',   # ← 改成你的 GitHub 用户名/仓库名，否则在线自更新不生效
+    [string]$Repo     = 'AgingFaloon/bqtj-data',
     [string]$GameVer  = 'v37.4',
     [string]$GameDate = '2026-12-08'
 )
@@ -21,7 +19,6 @@ $indexPath = Join-Path $base 'index.html'
 
 $label = @{ 'life'='第一卷'; 'life2'='第二卷'; 'life3'='第三卷'; 'life4'='第四卷'; 'life5'='第五卷'; 'life6'='第六卷'; 'other'='第七卷（机制补充）' }
 
-# PowerShell 5.1 的 UTF8 带 BOM，7.x 的不带；CSV 必须带 BOM（Excel 直读中文不乱码）
 $utf8bom = if ($PSVersionTable.PSVersion.Major -ge 6) { 'utf8BOM' } else { 'UTF8' }
 
 # 1. 读主库
@@ -205,8 +202,8 @@ if (Test-Path $htmlPath) {
     Copy-Item -LiteralPath $htmlPath -Destination $indexPath -Force
     "index.html 已同步（GitHub Pages 首页）"
 
-    if ($Repo -like 'YOURNAME*') {
-        "  ⚠ 未配置 -Repo：在线自更新不会生效（HTML 仍可离线使用）。发布前用 -Repo 你的用户名/仓库名 重新构建。"
+    if ($Repo -like 'AgingFaloon*') {
+        "  ⚠ 未配置 -Repo：在线自更新不会生效（HTML 仍可离线使用）。发布前用 -Repo AgingFaloon/bqtj-data 重新构建。"
     } else {
         $remote | ForEach-Object { "  在线源：" + ($_ -replace '"','') }
     }

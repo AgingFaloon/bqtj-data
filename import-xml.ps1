@@ -6,7 +6,7 @@
 #   pwsh -File bqtj\import-xml.ps1 -Local -Verify
 #   # 2) 离线重建：解析本地 XML → 写 CSV / txt
 #   pwsh -File bqtj\import-xml.ps1 -Local
-#   # 3) 联网：拉最新 .bin → 写源文件 → 顺手跑 build.ps1
+#   # 3) 联网：拉最新 .bin → 写源文件 → 跑 build.ps1
 #   pwsh -File bqtj\import-xml.ps1 -Rebuild -Repo 用户名/bqtj-data
 #   # 4) 只处理其中一份
 #   pwsh -File bqtj\import-xml.ps1 -Local -Only other -Verify
@@ -72,7 +72,7 @@ function Convert-AskXml {
 
         $author = ''
         $am = [regex]::Match($attrs, 'author="([^"]*)"')
-        #不Trim的原因是部分作者名带首尾空格（如 "『小可爱』沧海 "），要与历史 CSV 保持一致
+        #不Trim的原因是部分作者名带首尾空格，要与历史 CSV 保持一致
         if ($am.Success) { $author = $am.Groups[1].Value }
 
         $tm = [regex]::Match($body, '(?s)<title>(.*?)</title>')
