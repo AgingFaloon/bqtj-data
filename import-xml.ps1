@@ -1,4 +1,5 @@
-﻿#   xml/250_XMLOut_lifeAskClass.bin   -> 爆枪突击_每日问答题库.csv   的主库部分（六卷 541 题）
+#requires -Version 7.0
+#   xml/250_XMLOut_lifeAskClass.bin   -> 爆枪突击_每日问答题库.csv   的主库部分（六卷 541 题）
 #   xml/91_XMLOut_otherAskClass.bin   -> 补充题库_机制题.txt          （第七卷机制题 76 题）
 #
 # 用法：
@@ -13,15 +14,21 @@
 param(
     [ValidateSet('both','main','other')]
     [string]$Only = 'both',
+    [string]$XmlDir = '',
     [switch]$Local,                       # 不联网，用目录里现成的 原始数据_*.xml
     [switch]$Verify,                      # 只比对，不写文件
     [switch]$Rebuild,                     # 写完调用 build.ps1
     [string]$Repo     = '',
-    [string]$GameVer  = 'v37.4',
-    [string]$GameDate = '2026-12-08'
+    [string]$GameVer  = '',
+    [string]$GameDate = ''
 )
 $ErrorActionPreference = 'Stop'
 $base = Split-Path -Parent $MyInvocation.MyCommand.Path
+$config = Get-Content (Join-Path $base 'version.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+if (-not $GameVer) { $GameVer = $config.gameVer }
+if (-not $GameDate) { $GameDate = $config.gameDate }
+if ($GameVer -notmatch '^v[0-9]+(\.[0-9]+)*$' -or $GameDate -notmatch '^\d{4}-\d{2}-\d{2}$') { throw '请检查 version.json 的版本和日期' }
+if ($Repo -and $Repo -notmatch '^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$') { throw 'Repo 应为 用户名/仓库名' }
 $csvPath   = Join-Path $base '爆枪突击_每日问答题库.csv'
 $txtPath   = Join-Path $base '补充题库_机制题.txt'
 
@@ -36,11 +43,15 @@ function Get-Sources([string]$rel) {
 }
 
 function Get-AskXml {
-    param([string[]]$Urls, [string]$LocalGlob, [string]$CachePath)
+    param([string[]]$Urls, [string]$LocalGlob)
+    if ($XmlDir) {
+        $file = ($Urls[0] -split '/')[-1]
+        return [IO.File]::ReadAllText((Resolve-Path -LiteralPath (Join-Path $XmlDir $file)).Path)
+    }
     if ($Local) {
         $f = Get-ChildItem $base -Filter $LocalGlob | Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if (-not $f) { throw "本地找不到 $LocalGlob" }
-        "解析本地：$($f.Name)（$([math]::Round($f.Length/1024,1)) KB）"
+        Write-Host "解析本地：$($f.Name)（$([math]::Round($f.Length/1024,1)) KB）"
         return [IO.File]::ReadAllText($f.FullName, [Text.Encoding]::UTF8)
     }
     foreach ($u in $Urls) {
@@ -48,8 +59,7 @@ function Get-AskXml {
             Write-Host "下载：$u"
             $r = Invoke-WebRequest -Uri $u -UseBasicParsing -TimeoutSec 60
             $text = if ($r.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($r.Content) } else { [string]$r.Content }
-            [IO.File]::WriteAllText($CachePath, $text, (New-Object Text.UTF8Encoding($false)))
-            Write-Host "已缓存：$(Split-Path $CachePath -Leaf)（$([math]::Round($text.Length/1024,1)) KB）"
+            if ($text -notmatch '<ask\b' -or $text -notmatch '</data>') { throw '响应不是完整问答 XML' }
             return $text
         } catch {
             Write-Host "  失败：$($_.Exception.Message)"
@@ -61,6 +71,7 @@ function Get-AskXml {
 function Convert-AskXml {
     # 按文档顺序扫 <father name="…"> 与 <ask …>…</ask>，因此 CDATA 段里那些无 author 的题也能正确归卷
     param([string]$Text)
+    $Text=$Text -replace '(?s)<!--.*?-->',''
     $rx = [regex]'(?s)<father\s+name="([^"]+)"|<ask\b([^>]*)>(.*?)</ask>'
     $recs = New-Object System.Collections.Generic.List[object]
     $cur = ''
@@ -97,6 +108,7 @@ function Convert-AskXml {
     }
     Write-Host "解析出 $($recs.Count) 题（跳过 $skipped 条残缺）"
     $recs | Group-Object 分卷 | ForEach-Object { Write-Host "  $($_.Name): $($_.Count)" }
+    if ($recs.Count -eq 0 -or $skipped -gt 0) { throw 'XML 缺失或含残缺题目，停止导入' }
     ,$recs
 }
 
@@ -108,8 +120,7 @@ $fail = 0
 if ($doMain) {
     "---- 主库 lifeAskClass ----"
     $text = Get-AskXml -Urls (Get-Sources '250_XMLOut_lifeAskClass.bin') `
-                       -LocalGlob '原始数据_lifeAskClass_*.xml' `
-                       -CachePath (Join-Path $base '原始数据_lifeAskClass_最新.xml')
+                       -LocalGlob '原始数据_lifeAskClass_*.xml'
     $recs = Convert-AskXml $text
 
     if ($Verify) {
@@ -126,9 +137,9 @@ if ($doMain) {
         if ($bad.Count -eq 0 -and $old.Count -eq $recs.Count) { "校验：完全一致（$($recs.Count) 题逐字段相同）" }
         else { "校验：$($bad.Count) 处不一致（CSV $($old.Count) / XML $($recs.Count)）"; $bad | Select-Object -First 8 | ForEach-Object { "    $_" }; $fail++ }
     } else {
+        $mainRows=$recs
         $utf8bom = if ($PSVersionTable.PSVersion.Major -ge 6) { 'utf8BOM' } else { 'UTF8' }
-        $recs | Export-Csv -LiteralPath $csvPath -NoTypeInformation -Encoding $utf8bom
-        "已写入 CSV 主库：$(Split-Path $csvPath -Leaf)（$($recs.Count) 题）"
+        $mainText=$text
     }
 }
 
@@ -136,8 +147,7 @@ if ($doMain) {
 if ($doOther) {
     "---- 第七卷 otherAskClass ----"
     $text = Get-AskXml -Urls (Get-Sources '91_XMLOut_otherAskClass.bin') `
-                       -LocalGlob '原始数据_otherAskClass_*.xml' `
-                       -CachePath (Join-Path $base '原始数据_otherAskClass_最新.xml')
+                       -LocalGlob '原始数据_otherAskClass_*.xml'
     $recs = Convert-AskXml $text
     $lines = @($recs | ForEach-Object { $_.题目 + '|' + $_.正确答案 + '|' + $_.其他选项 })
 
@@ -154,28 +164,29 @@ if ($doOther) {
         "多答案题（正确答案≥2）：$(($recs | Where-Object { $_.正确答案数 -ge 2 }).Count) 道"
     } else {
         $out = ($lines -join "`n") + "`n"
-        [IO.File]::WriteAllText($txtPath, $out, (New-Object Text.UTF8Encoding($false)))
-        "已写入 TXT：$(Split-Path $txtPath -Leaf)（$($lines.Count) 行）"
+        $otherText=$text
     }
 }
-
-if ($Verify -and $fail -gt 0) { "结果：有 $fail 处校验失败"; exit 1 }
-
-# ---------- 可选：接着重建全部产物 ----------
-if ($Rebuild -and -not $Verify) {
-    # Linux/PS7 上没有 powershell.exe，只有 pwsh
-    $hostExe = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh' } else { 'powershell' }
-
-    # 顺带刷新英雄技能效果表（失败不阻塞：保留旧表也照样能重建题库）
-    $skillScript = Join-Path $base 'import-skills.ps1'
-    if (Test-Path $skillScript) {
-        "---- 同步英雄技能效果表 ----"
-        & $hostExe -NoProfile -ExecutionPolicy Bypass -File $skillScript
-        if ($LASTEXITCODE -ne 0) { "警告：英雄技能效果表同步失败（exit $LASTEXITCODE），保留旧表继续重建" }
-    }
-
-    $bargs = @('-NoProfile','-ExecutionPolicy','Bypass','-File', (Join-Path $base 'build.ps1'),
-               '-GameVer', $GameVer, '-GameDate', $GameDate)
-    if ($Repo) { $bargs += @('-Repo', $Repo) }
-    & $hostExe @bargs
+if ($Verify) {
+    if ($fail) { throw "有 $fail 处校验失败" }
+    if ($XmlDir -and $Only -eq 'both') { & (Join-Path $base 'import-skills.ps1') -XmlDir $XmlDir -Verify }
+    return
+}
+if ($doMain -and $mainRows.Count -lt 541) {throw '主库数量异常，停止导入'}
+if ($doOther -and $lines.Count -lt 76) {throw '机制题数量异常，停止导入'}
+if ($Rebuild -and (!$Local -or $XmlDir)) {
+    & (Join-Path $base 'import-skills.ps1') -XmlDir $XmlDir
+}
+if ($doMain) {
+    $mainRows | Export-Csv -LiteralPath $csvPath -NoTypeInformation -Encoding $utf8bom
+    if (!$Local -or $XmlDir) { [IO.File]::WriteAllText((Join-Path $base '原始数据_lifeAskClass_最新.xml'),$mainText) }
+}
+if ($doOther) {
+    [IO.File]::WriteAllText($txtPath,$out)
+    if (!$Local -or $XmlDir) { [IO.File]::WriteAllText((Join-Path $base '原始数据_otherAskClass_最新.xml'),$otherText) }
+}
+if ($Rebuild) {
+    $opts=@{GameVer=$GameVer;GameDate=$GameDate}
+    if($Repo){$opts.Repo=$Repo}
+    & (Join-Path $base 'build.ps1') @opts
 }

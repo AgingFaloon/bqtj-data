@@ -1,129 +1,103 @@
-﻿# 从上游客户端 XML 重新生成 英雄技能效果.txt（“以下哪个英雄技能不具有X效果”这类题用）
-# 数据源：76_XMLOut_heroClass.bin（英雄可学技能名单 studyCnNameArr / p1SkillArr）
-#         + 18 个含 <effectInfoArr> 的技能表 XML（<skill> 块里的 cnName / effectInfoArr）
-# 用法：
-#   pwsh -File bqtj\import-skills.ps1                           # 联网拉最新 → 写 英雄技能效果.txt
-#   pwsh -File bqtj\import-skills.ps1 -XmlDir <本地XML目录> -Verify  # 用本地 XML 只校验不写
-#   （import-xml.ps1 -Rebuild 会自动调用本脚本，无需单独跑）
-param(
-    [string]$XmlDir = '',    # 指定本地 XML 目录（不联网）；留空则从上游下载
-    [switch]$Verify          # 只比对 英雄技能效果.txt，不写文件
-)
-$ErrorActionPreference = 'Stop'
-$base = Split-Path -Parent $MyInvocation.MyCommand.Path
-$outPath = Join-Path $base '英雄技能效果.txt'
-$RepoData = 'zzl-Jiang/bqtj-wiki-tools'
-$heroFile = '76_XMLOut_heroClass.bin'
-
-# 含 <effectInfoArr> 的技能表（2026-12 全仓扫描结果）；顺序 = 取定义的优先级，靠前的优先
-$skillFiles = @(
-    '286_XMLOut_heroSkillClass.bin', '184_XMLOut_wenJieSkillClass.bin', '327_XMLOut_yingSkillClass.bin',
-    '398_XMLOut_xinLingSkillClass.bin', '126_XMLOut_doctorSkillClass.bin', '154_XMLOut_partsSkillClass.bin',
-    '209_XMLOut_vehicleSkillClass.bin', '157_XMLOut_deathRoleSkillClass.bin', '112_XMLOut_peakSkillClass.bin',
-    '124_XMLOut__00_DesertTankClass.bin', '136_XMLOut__33_PunisherClass.bin', '12_XMLOut__31_BlueWhaleClass.bin',
-    '22_XMLOut__11_DiggersClass.bin', '236_XMLOut__01_DaybreakClass.bin', '238_XMLOut__12_RedMotoClass.bin',
-    '317_XMLOut__02_RedReaperClass.bin', '31_XMLOut__03_ProphetClass.bin', '386_XMLOut__04_TitansClass.bin'
-)
-$priority = @(
-    '286_XMLOut_heroSkillClass.bin', '184_XMLOut_wenJieSkillClass.bin', '327_XMLOut_yingSkillClass.bin',
-    '398_XMLOut_xinLingSkillClass.bin', '126_XMLOut_doctorSkillClass.bin', '154_XMLOut_partsSkillClass.bin',
-    '209_XMLOut_vehicleSkillClass.bin', '157_XMLOut_deathRoleSkillClass.bin', '112_XMLOut_peakSkillClass.bin'
-)
-
-function Get-XmlText([string]$name) {
+#requires -Version 7.0
+# 仅匹配 heroSkill 下的直接子技能，排除链接、成长嵌套和同名肉鸽技能。
+param([string]$XmlDir='', [switch]$Verify, [string]$Ref='main')
+$ErrorActionPreference='Stop'
+if ($Ref -notmatch '^(main|[0-9a-f]{40})$') { throw '上游版本无效' }
+function Read-ConfigXml([string]$file) {
     if ($XmlDir) {
-        $p = Join-Path $XmlDir $name
-        if (-not (Test-Path $p)) { throw "本地找不到 $name（$XmlDir）" }
-        return [IO.File]::ReadAllText($p, [Text.Encoding]::UTF8)
+        $s=[IO.File]::ReadAllText((Resolve-Path -LiteralPath (Join-Path $XmlDir $file)).Path)
+    } else {
+        $project='zzl-Jiang/bqtj-wiki-tools'
+        $s=$null
+        foreach ($url in "https://raw.githubusercontent.com/$project/$Ref/xml/$file","https://cdn.jsdelivr.net/gh/$project@$Ref/xml/$file") {
+            try {
+                $r=Invoke-WebRequest -Uri $url -TimeoutSec 30
+                $s=if($r.Content -is [byte[]]){[Text.Encoding]::UTF8.GetString($r.Content)}else{[string]$r.Content}
+                if ($s.Contains('<data>') -and $s.Contains('</data>')) { break }
+                $s=$null
+            } catch { Write-Warning "$file 下载失败，尝试备用源" }
+        }
+        if (!$s) { throw "无法载入 $file" }
     }
-    $urls = @(
-        "https://cdn.jsdelivr.net/gh/$RepoData@main/xml/$name"
-        "https://ghproxy.net/https://raw.githubusercontent.com/$RepoData/main/xml/$name"
-        "https://raw.githubusercontent.com/$RepoData/main/xml/$name"
-    )
-    foreach ($u in $urls) {
-        try {
-            $r = Invoke-WebRequest -Uri $u -UseBasicParsing -TimeoutSec 60
-            $text = if ($r.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($r.Content) } else { [string]$r.Content }
-            return $text
-        } catch { Write-Host "  $name 下载失败：$($_.Exception.Message)" }
-    }
-    throw "所有源都失败：$name"
+    # 上游部分注释使用连续连字符，保留其余正文。禁止 DTD 与外部解析。
+    if ($s -match '<!DOCTYPE') { throw "不支持 DTD $file" }
+    $xml=[xml]::new()
+    $xml.XmlResolver=$null
+    $xml.LoadXml(($s.TrimStart([char]0xfeff) -replace '(?s)<!--.*?-->',''))
+    return $xml
 }
-
-# 1. 英雄可学技能名单
-$heroText = Get-XmlText $heroFile
-$nameSet = New-Object 'System.Collections.Generic.HashSet[string]'
-foreach ($tag in 'studyCnNameArr', 'p1SkillArr') {
-    $rx = [regex]("(?s)<$tag>(.*?)</$tag>")
-    foreach ($m in $rx.Matches($heroText)) {
-        foreach ($x in ($m.Groups[1].Value -split '[,，]')) {
-            $n = $x.Trim()
-            if ($n) { [void]$nameSet.Add($n) }
+$hero=Read-ConfigXml '76_XMLOut_heroClass.bin'
+$who=@{}
+foreach ($body in $hero.SelectNodes('/data/father/body[studyCnNameArr or p1SkillArr]')) {
+    $role=$body.GetAttribute('name')
+    if ($body.ParentNode.GetAttribute('name') -eq 'enemy') { $role+='（敌方）' }
+    foreach ($tag in 'studyCnNameArr','p1SkillArr') {
+        $field=if($tag -eq 'studyCnNameArr'){'h'}else{'p'}
+        foreach ($part in ([string]$body.$tag -split '[,，]')) {
+            $n=$part.Trim()
+            if (!$n) { continue }
+            if (!$who[$n]) { $who[$n]=@{h=@();p=@()} }
+            if ($who[$n][$field] -notcontains $role) { $who[$n][$field]+=$role }
         }
     }
 }
-if ($nameSet.Count -eq 0) { throw "没解析出英雄技能名单（$heroFile 结构变了吗？）" }
-
-# 2. 各技能表里的 cnName → effectInfoArr
-$defs = @{}
-$rxSkill = [regex]'(?s)<skill\b[^>]*>(.*?)</skill>'
-foreach ($f in $skillFiles) {
-    $t = Get-XmlText $f
-    foreach ($m in $rxSkill.Matches($t)) {
-        $b = $m.Groups[1].Value
-        $cm = [regex]::Match($b, '(?s)<cnName>(.*?)</cnName>')
-        if (-not $cm.Success) { continue }
-        $cn = $cm.Groups[1].Value.Trim()
-        if (-not $cn) { continue }
-        $em = [regex]::Match($b, '(?s)<effectInfoArr>(.*?)</effectInfoArr>')
-        $eff = if ($em.Success) { $em.Groups[1].Value.Trim() } else { '' }
-        if (-not $defs.ContainsKey($cn)) { $defs[$cn] = New-Object System.Collections.ArrayList }
-        [void]$defs[$cn].Add([pscustomobject]@{ f = $f; e = $eff })
+$summary=Get-Content (Join-Path $PSScriptRoot '技能摘要.json') -Encoding utf8 -Raw | ConvertFrom-Json -AsHashtable
+$defs=@{}
+foreach ($file in '286_XMLOut_heroSkillClass.bin','184_XMLOut_wenJieSkillClass.bin','327_XMLOut_yingSkillClass.bin','398_XMLOut_xinLingSkillClass.bin','126_XMLOut_doctorSkillClass.bin') {
+    $doc=Read-ConfigXml $file
+    foreach ($node in $doc.SelectNodes('/data/father[@name="heroSkill"]/skill')) {
+        $n=([string]$node.SelectSingleNode('cnName').InnerText).Trim()
+        if (!$who[$n]) { continue }
+        $key=([string]$node.SelectSingleNode('name').InnerText).Trim()
+        $desc=([string]$node.SelectSingleNode('description').InnerText).Trim()
+        if (!$key -or !$desc -or $defs[$n]) { throw "英雄技能 $n 的名称、说明或唯一性需要核对" }
+        if ($summary[$key] -and $summary[$key].original -ceq $desc) {
+            $desc=$summary[$key].short
+        } else {
+            Write-Warning "技能 $n 有新说明，采用上游文本，请更新技能摘要.json"
+            $desc=($desc -replace '\{/?font[^}]*\}','' -replace '\{n\}',' ' -replace '\[[^]]+\]','（随等级变化）').Trim()
+        }
+        $tags=@(([string]$node.effectInfoArr -split '[,，]') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        $defs[$n]=@{id=$key;desc=$desc;e=$tags}
     }
 }
-
-function Get-Effect([string]$n) {
-    if (-not $defs.ContainsKey($n)) { return '' }
-    $list = $defs[$n]
-    foreach ($pf in $priority) {
-        foreach ($d in $list) { if ($d.f -eq $pf -and $d.e) { return $d.e } }
+$names=[string[]]@($who.Keys)
+[Array]::Sort($names,[StringComparer]::Ordinal)
+$rows=@(foreach ($n in $names) {
+    $d=$defs[$n]
+    if (!$d) {
+        if ($n -ne '隐身') { throw "未找到英雄技能 $n 的定义，请核对新技能表" }
+        $d=@{id='';desc='';e=@()}
     }
-    foreach ($d in $list) { if ($d.e) { return $d.e } }
-    return ''
+    [ordered]@{n=$n;e=$d.e;h=$who[$n].h;p=$who[$n].p;id=$d.id;desc=$d.desc}
+})
+if ($rows.Count -lt 65 -or @($rows|Where-Object {$_.e.Count}).Count -lt 54) { throw '角色或技能配置不完整' }
+$things=Read-ConfigXml '82_XMLOut_thingsClass.bin'
+$labels=@{anniCoin='纪念币';tenCoin='十年币'}
+foreach ($thing in $things.SelectNodes('/data/father/things[name and cnName]')) {
+    $labels[$thing.SelectSingleNode('name').InnerText]=$thing.SelectSingleNode('cnName').InnerText
 }
-
-# 3. 输出（按 Unicode 码点排序，与历史文件保持同一顺序）
-$arr = [string[]]@($nameSet)
-[Array]::Sort($arr, [System.StringComparer]::Ordinal)
-$rows = @()
-foreach ($n in $arr) { $rows += [pscustomobject]@{ n = $n; e = (Get-Effect $n) } }
-
-$sb = New-Object System.Text.StringBuilder
-[void]$sb.Append("# 英雄技能效果表（来源：爆枪突击客户端 XML；技能=可学习英雄技能，效果=effectInfoArr）`n")
-[void]$sb.Append("# 格式：技能名|效果1,效果2（无效果标签的写作 技能名| ）`n")
-foreach ($r in $rows) { [void]$sb.Append("$($r.n)|$($r.e)`n") }
-$text = $sb.ToString()
-
-if ($Verify) {
-    if (-not (Test-Path $outPath)) { "校验：找不到 $outPath"; exit 1 }
-    $cur = @{}
-    foreach ($line in (Get-Content $outPath -Encoding UTF8)) {
-        $line = $line.Trim()
-        if (-not $line -or $line.StartsWith('#')) { continue }
-        $p = $line.Split('|')
-        if ($p.Count -ge 2 -and $p[0].Trim()) { $cur[$p[0].Trim()] = $p[1].Trim() }
-    }
-    $bad = 0
-    foreach ($r in $rows) {
-        if (-not $cur.ContainsKey($r.n)) { "  缺少：$($r.n)"; $bad++ }
-        elseif ([string]$cur[$r.n] -ne [string]$r.e) { "  不一致：$($r.n) 现有='$($cur[$r.n])' / XML='$($r.e)'"; $bad++ }
-    }
-    if ($cur.Count -ne $rows.Count) { "  条数不一致：现有 $($cur.Count) / XML $($rows.Count)"; $bad++ }
-    if ($bad -eq 0) { "校验：完全一致（$($rows.Count) 个英雄技能）" } else { "校验：$bad 处不一致"; exit 1 }
-    exit 0
+$gift=Read-ConfigXml '129_XMLOut_askGiftClass.bin'
+$rewards=@(foreach($key in 'askBaseGift','askExtraGift') {
+    $group=$gift.SelectSingleNode("/data/normal/one[@name='$key']")
+    $entries=@(foreach ($node in $group.SelectNodes('gift')) {
+        $kind,$id,$value=$node.InnerText.Trim().Split(';')
+        if (!$labels[$id] -or $value -notmatch '^\d+(\.\d+)?$') { throw "请核对奖励条目 $id" }
+        [ordered]@{n=$labels[$id];value=$value}
+    })
+    if (!$entries.Count) { throw "奖励缺失 $key" }
+    [ordered]@{id=$key;items=$entries}
+})
+$results=[ordered]@{}
+$results['技能与奖励.json']=ConvertTo-Json -InputObject ([ordered]@{skills=$rows;rewards=$rewards}) -Depth 8
+$lines=@('# 英雄技能效果表，自动生成。空标签不代表没有效果。','# 格式为 技能名|效果1,效果2')
+foreach($r in $rows){ $lines+=($r.n+'|'+($r.e -join ',')) }
+$results['英雄技能效果.txt']=$lines -join [char]10
+foreach ($key in $results.Keys) {
+    $path=Join-Path $PSScriptRoot $key
+    $s=$results[$key].Replace([string][char]13,'').TrimEnd()+[char]10
+    if ($Verify) {
+        if (!(Test-Path -LiteralPath $path) -or [IO.File]::ReadAllText($path).Replace([string][char]13,'') -cne $s) { throw "校验不一致 $key" }
+    } else { [IO.File]::WriteAllText($path,$s) }
 }
-
-[IO.File]::WriteAllText($outPath, $text, (New-Object Text.UTF8Encoding($false)))
-$withEff = @($rows | Where-Object { $_.e }).Count
-"英雄技能效果表已写入：$(Split-Path $outPath -Leaf)（$($rows.Count) 个技能，其中 $withEff 个有效果标签）"
+Write-Host "技能 $($rows.Count) 个，英雄技能说明 $($defs.Count) 条，基础与全对奖励 $($rewards[0].items.Count) + $($rewards[1].items.Count) 项。"

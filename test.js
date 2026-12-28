@@ -1,0 +1,155 @@
+// Node 18+ 直接运行页面脚本，隔离网络和浏览器存储。
+const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+process.chdir(__dirname);
+const html=fs.readFileSync('答题速查.html','utf8'), data=JSON.parse(fs.readFileSync('data.json'));
+assert.equal(html,fs.readFileSync('index.html','utf8'));
+const ids=new Map([...html.matchAll(/ id="([^"]+)"/g)].map(([,id])=>[id,{
+ value:'',innerHTML:'',children:[],classList:{toggle(){}},setAttribute(k,v){this[k]=v},
+ insertAdjacentHTML(){},focus(){},select(){},showModal(){this.open=true},close(){this.open=false}
+}]));
+const $=id=>ids.get(id),events={},cache=new Map(),input=$('q');
+const target=new EventTarget();
+input.addEventListener=target.addEventListener.bind(target);
+function fire(type,value,composing=false){
+ input.value=value;
+ const e=Object.assign(new Event(type),{isComposing:composing});
+ target.dispatchEvent(e);
+ if(type==='input'&&input.oninput)input.oninput(e);
+}
+const ctx=vm.createContext({
+ location:{protocol:'file:'},window:{scrollTo(){},matchMedia(){return {matches:true}}},
+ document:{getElementById:$,documentElement:{style:{setProperty(){}}},addEventListener(k,f){events[k]=f},activeElement:input},
+ localStorage:{getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)},fetch:async()=>{throw Error('offline')},
+ setTimeout,clearTimeout,AbortController,URL,console
+});
+const run=s=>vm.runInContext(s,ctx);
+run(html.match(/<script>([\s\S]+?)<\/script>/)[1]);
+const search=s=>{fire('input',s);return run('result')};
+const top=s=>search(s).hits[0]?.d;
+async function test(){
+ await new Promise(r=>setImmediate(r));
+ assert.match(run('state'),/继续使用/);
+ assert.equal(run('JSON.stringify(BASE)'),JSON.stringify(data.items));
+ assert.equal(run('JSON.stringify(SKILLS)'),JSON.stringify(data.skills));
+ assert.equal(run('GENERATED'),data.generated);
+ assert.equal(data.items.length,data.count);assert.ok(data.count>=619&&data.skills.length>=65);
+ assert.equal(new Set(data.items.map(d=>d.t)).size,data.count);
+ // Windows 拼音可能在最后一次 input 时仍标记为组字中，选词后没有普通 input。
+ fire('compositionstart','');
+ fire('input','fu',true);
+ fire('input',"fu'zhi",true);
+ fire('input','复制',true);
+ fire('compositionend','复制');
+ await new Promise(r=>setImmediate(r));
+ assert.equal(+$('qc').textContent,1);
+ assert.equal(+$('sc').textContent,1);
+ assert.match($('list').innerHTML,/潮汐护甲/);
+ assert.equal($('clear').hidden,false);
+ assert.equal($('shortcut').hidden,true);
+ assert.equal(run('tab'),'questions');
+ console.log('中文选词 复制', $('notice').textContent,run('result.hits[0].d.c'));
+ fire('input','beijixiong',true);
+ fire('compositionend','北极熊');
+ assert.match($('list').innerHTML,/企鹅/);
+ fire('input','保级卡',true);
+ assert.equal(run('result.hits[0].d.c'),'14');
+ fire('blur','贡献 争霸');
+ assert.equal(run('result.hits[0].d.c'),'1000');
+ fire('input','');
+ assert.equal(+$('qc').textContent,data.count);
+ fire('input','bjx');
+ assert.match($('list').innerHTML,/企鹅/);
+ const bad=data.items.filter(d=>top(d.t)?.t!==d.t);
+ assert.deepEqual(bad,[]);
+ console.log('整题首位匹配',data.count,'技能',data.skills.length);
+ assert.match(top('北极熊 企鹅').c,/南极/);
+ assert.match(top('企鹅，北极熊？').t,/北极熊/);
+ assert.equal(top('贡献 争霸').c,'1000');
+ assert.equal(top('保级卡').c,'14');
+ assert.match(top('ＢＪＸ').t,/北极熊/);
+ assert.match(top('辰龙').t,/辰龙/);
+ assert.match(top('月刺').c,/月刺/);assert.match($('list').innerHTML,/<mark>月刺/);
+ assert.equal(top('减少弹药消耗').c,'反制');
+ assert.ok($('list').innerHTML.indexOf('反制')<$('list').innerHTML.indexOf('<details'));
+ assert.equal(top('回复生命值').c,'馈赠');
+ assert.match(top('北极熊企鹅').t,/北极熊/);
+ const neg=search('不具有 增加防御力');
+ assert.ok(neg.negative&&neg.names.length>0&&neg.names.every(x=>x.s.e.length&&!x.s.e.includes('增加防御力')));
+ assert.ok(!neg.names.some(x=>x.s.n==='馈赠'));
+ assert.ok(search('北极雄').fuzzy);
+ assert.match($('notice').textContent,/近似/);
+ assert.equal(search('zzzzzzzzzz').hits.length,0);
+ assert.equal(search('万毒共鸣').names[0].s.n,'万毒共鸣');
+ assert.equal(run('tab'),'skills');
+ search('玉米 原产地');assert.match($('list').innerHTML,/可用答案 · 2/);
+ $('compact').onclick();assert.match($('list').innerHTML,/干扰项" hidden/);
+ events.keydown({key:'Escape',preventDefault(){}});assert.equal(input.value,'');
+ assert.match($('chips').innerHTML,/玉米/);$('forget').onclick();
+ assert.equal(run('recent.length'),0);
+ assert.equal(($('list').innerHTML.match(/<article/g)||[]).length,40);
+ $('more').onclick();assert.equal(($('list').innerHTML.match(/<article/g)||[]).length,80);
+ assert.ok(run("esc('<img>')")==='&lt;img&gt;');
+ $('compact').onclick();
+ assert.equal(run('JSON.stringify(REWARDS)'),JSON.stringify(data.rewards));
+ assert.equal(run('VER'),data.ver);
+ assert.ok(data.skills.filter(s=>s.desc).length>=64);
+ assert.equal(data.skills.find(s=>s.n==='隐身').desc,'');
+ assert.ok(data.skills.reduce((a,s)=>a+s.h.length,0)>=144);
+ assert.equal(search('龙暴').hits.length,0);
+ assert.equal(top('回血').c,'馈赠');assert.equal(top('省弹').c,'反制');
+ assert.equal(top('#619').c,'反制');assert.match($('list').innerHTML,/答案解析/);
+ assert.equal(search('不具有 防御力').names.length,40);
+ assert.equal(search('不具有 防御力').unknown.length,11);
+ assert.equal(search('小樱 金刚钻').names[0].s.n,'金刚钻');
+ assert.equal(search('天鹰小美').names.length,7);
+ assert.equal(search('文杰 加速扳机').names[0].s.n,'加速扳机');
+ assert.equal(search('冷却时间').names[0].s.n,'馈赠');
+ assert.equal(search('看门狗').names.some(r=>r.s.n==='加速扳机'),true);
+ assert.equal(search('金刚钻 狂暴 反制 不具有 省弹').names.map(r=>r.s.n).join(','),'反制');
+ assert.equal(search('不具有 回血 馈赠 反转术 群体圣光 吞噬').unknown[0].s.n,'馈赠');
+ assert.equal(search('金刚钻 / 狂暴 / 反制').names.length,3);
+ search('#618');$('list').onclick({target:{closest:()=>({dataset:{question:'618'}})}});
+ assert.equal(run('tab'),'skills');
+ assert.equal(run('result.names.length'),4);
+ assert.match($('list').innerHTML,/题库匹配/);
+ $('resetFilters').onclick();
+ $('hero').value='小樱';$('hero').onchange();assert.equal(run('result.names.length'),22);
+ $('effect').value='减少弹药消耗';$('effect').onchange();assert.equal(run('result.names.length'),1);
+ $('exclude').onclick();assert.equal(run('result.omitted.length'),1);
+ $('resetFilters').onclick();$('rewards').onclick();
+ assert.match($('list').innerHTML,/副手箱/);assert.match($('list').innerHTML,/十年币/);
+ assert.equal(search('十年币').prizes.length,1);
+ $('clear').onclick();
+ for(const s of data.skills)assert.ok(search(s.n).names.some(r=>r.s.n===s.n),s.n);
+ console.log('角色、技能摘要、排除、快捷词、选项边界、答题奖励、题目解析通过');
+ const newer=structuredClone(data);
+ newer.generated=new Date(Date.parse(data.generated.replace(' UTC','Z').replace(' ','T'))+60000).toISOString().slice(0,16).replace('T',' ')+' UTC';
+ const valid=x=>{ctx.payload=x;return run('validate(payload,baseDoc)')};
+ assert.ok(valid(newer));
+ const legacy={...newer,schema:undefined,skills:undefined,rewards:undefined};
+ assert.ok(valid(legacy));
+ assert.ok(!valid({...newer,skills:undefined}));
+ assert.ok(!valid({...newer,rewards:undefined}));
+ assert.ok(!valid({...newer,skills:newer.skills.map((s,i)=>i?s:{...s,h:null})}));
+ assert.ok(!valid({...newer,rewards:[{id:'askBaseGift',items:[]},newer.rewards[1]]}));
+ assert.equal(valid(legacy).skills.find(s=>s.n==='馈赠').desc,data.skills.find(s=>s.n==='馈赠').desc);
+ const oldTable={...legacy,skills:data.skills.map(s=>({n:s.n,e:s.e}))};
+ assert.equal(valid(oldTable).skills.find(s=>s.n==='金刚钻').h.length,5);
+ assert.equal(valid(oldTable).rewards.length,2);
+ assert.equal(valid(oldTable).skillTime,data.generated);
+ assert.ok(!valid(data));
+ assert.ok(!valid({...newer,ver:'v1.0'}));
+ assert.ok(!valid({...newer,items:newer.items.slice(0,-1),count:data.count-1}));
+ assert.ok(!valid({...newer,skills:[]}));
+ assert.ok(!valid({...newer,items:newer.items.map((d,i)=>i?d:{...d,c:''})}));
+ newer.items.push({t:'在线试题',c:'更新成功',w:'无',n:String(data.count+1),v:'测试卷'});newer.count++;
+ newer.skills.push({n:'新技能测试',e:['模拟效果'],h:['测试角色'],p:[],desc:'这是离线测试',id:'mockSkill'});
+ let attempts=0;
+ ctx.fetch=async()=>({ok:true,json:async()=>++attempts===1?data:newer});
+ await run('pull()');assert.equal(attempts,2);
+ assert.equal(top('在线试题').c,'更新成功');assert.ok(cache.has('bqtj.plus.cache'));
+ assert.equal(search('模拟效果').names.length,1);
+ run('clearTimeout(timer)');
+ console.log('多词、排序、高亮、首字母、容错、多选、技能、记录、精简、加载、离线、更新回退与缓存通过');
+}
+test().catch(e=>{console.error(e);process.exitCode=1});

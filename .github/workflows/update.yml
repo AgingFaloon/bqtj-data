@@ -1,34 +1,52 @@
 name: 题库自动同步
-
 on:
   schedule:
-    - cron: "17 3 * * 1"   # 每周一 03:17 UTC = 北京时间 11:17
+    - cron: "17 3 * * 1"
   workflow_dispatch: {}
 
 permissions:
   contents: write
+concurrency:
+  group: bqtj-sync
+  cancel-in-progress: false
 
 jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: 拉最新客户端 XML 并重建
+        with:
+          path: project
+      - uses: actions/checkout@v4
+        with:
+          repository: zzl-Jiang/bqtj-wiki-tools
+          ref: main
+          path: wiki
+          persist-credentials: false
+          sparse-checkout: xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 从同一份上游快照同步问答、技能和奖励
         shell: pwsh
-        run: ./import-xml.ps1 -Rebuild -Repo "${{ github.repository }}" -GameVer "v37.4" -GameDate "2026-12-08"
-
-      - name: 有变化就提交
+        working-directory: project
         run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            git config user.name  "bqtj-bot"
-            git config user.email "bqtj-bot@users.noreply.github.com"
-            git add -A
-            git commit -m "chore: 自动同步题库 $(date -u +%F)"
-            git push
-          else
-            echo "题库无变化，跳过提交"
+          $xml = (Resolve-Path ../wiki/xml).Path
+          ./import-xml.ps1 -XmlDir $xml -Rebuild -Repo $env:GITHUB_REPOSITORY
+          ./import-xml.ps1 -XmlDir $xml -Verify
+      - name: 检查离线页面、技能筛选与在线升级兼容性
+        working-directory: project
+        run: node test.js
+      - name: 仅发布已校验的文件
+        working-directory: project
+        run: |
+          git add -- data.json index.html 答题速查.html 技能与奖励.json 英雄技能效果.txt 补充题库_机制题.txt 爆枪突击_每日问答题库.csv 爆枪突击_每日问答题库.md
+          if git diff --cached --quiet; then
+            echo "无变化"
+            exit 0
           fi
-
-      - name: 让 jsDelivr 缓存失效
-        run: curl -s "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/data.json" || true
+          git config user.name "bqtj-bot"
+          git config user.email "bqtj-bot@users.noreply.github.com"
+          git commit -m "chore: 同步题库与技能 $(date -u +%F)"
+          git push
+          curl -fsS --max-time 20 "https://purge.jsdelivr.net/gh/$GITHUB_REPOSITORY@main/data.json" || true
