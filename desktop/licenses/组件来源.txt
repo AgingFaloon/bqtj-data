@@ -1,0 +1,16 @@
+﻿爆枪答题助手 1.1 第三方组件
+
+中文识别模型 ch_PP-OCRv4_rec_infer.onnx
+PaddleOCR / PP-OCRv4，采用 RapidOCR 发布的 ONNX 文件。
+来自 rapidocr_onnxruntime 1.4.4，模型文件未改动。
+charset.txt 取自模型元数据 character 字段，按原始顺序导出。
+https://pypi.org/project/rapidocr-onnxruntime/1.4.4/
+https://github.com/PaddlePaddle/PaddleOCR
+https://github.com/RapidAI/RapidOCR
+Apache License 2.0，见 Apache-2.0.txt。
+
+推理组件 onnxruntime.dll、onnxruntime_providers_shared.dll
+Microsoft.ML.OnnxRuntime 1.20.1，Windows x64 CPU。
+https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.20.1
+许可和第三方声明见 ONNXRuntime-MIT.txt、ONNXRuntime-ThirdPartyNotices.txt。
+程序通过 ONNX Runtime C API 20 调用本地模型。

@@ -1,0 +1,6 @@
+*.exe binary
+*.dll binary
+*.onnx binary
+*.ico binary
+# Preserve the shipped Windows instructions, licenses and model character list.
+*.txt -text
