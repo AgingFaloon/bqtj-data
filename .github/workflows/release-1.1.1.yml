@@ -1,0 +1,60 @@
+name: 发布桌面助手 1.1.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.1.1.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.repository == 'AgingFaloon/bqtj-data'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 04ebe8f23c691492faf4f7336528a34e72b1cbee
+          persist-credentials: false
+      - name: 打包并逐一比对运行文件
+        shell: python
+        run: |
+          from pathlib import Path
+          src=Path('desktop')
+          target=Path('BQTJ-Assistant-1.1.1-win-x64.zip')
+          from pathlib import Path
+          import hashlib, zipfile
+          names = ['爆枪答题助手.exe','使用说明.txt','onnxruntime.dll','onnxruntime_providers_shared.dll',
+                   'ocr/ch_PP-OCRv4_rec_infer.onnx','ocr/charset.txt','licenses/组件来源.txt','licenses/Apache-2.0.txt',
+                   'licenses/ONNXRuntime-MIT.txt','licenses/ONNXRuntime-ThirdPartyNotices.txt']
+          with zipfile.ZipFile(target,'x') as z:
+              for name in names:
+                  info=zipfile.ZipInfo('BQTJ-Assistant-1.1.1/'+name,(2026,12,29,20,20,0))
+                  info.create_system=0
+                  info.external_attr=32
+                  z.writestr(info,(src/name).read_bytes(),compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
+          with zipfile.ZipFile(target) as z:
+              assert z.testzip() is None and len(z.namelist())==len(names)
+              for name in names:
+                  assert z.read('BQTJ-Assistant-1.1.1/'+name)==(src/name).read_bytes()
+          print(target.stat().st_size,hashlib.sha256(target.read_bytes()).hexdigest())
+      - name: 创建正式版本并复核下载内容
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          zip=BQTJ-Assistant-1.1.1-win-x64.zip
+          cat > notes.md <<'NOTES'
+          适用于 Windows 10 / 11 x64。请下载下方的 **BQTJ-Assistant-1.1.1-win-x64.zip**，完整解压后双击「爆枪答题助手.exe」。保留两个 DLL 和 ocr 文件夹。压缩包内含中文识别模型、说明和第三方许可，程序未签名。
+          
+          - 修复第 618、619 题在沿用原选项、反向提问时漏答的问题。
+          - 多效果和排除式复合题无法可靠判断时不标绿。
+          - 内置 619 道题和 65 项技能。识别在本机完成，需自行选择并提交答案。
+          
+          [网页版速查](https://agingfaloon.github.io/bqtj-data/) · [桌面版源码](https://github.com/AgingFaloon/bqtj-data/tree/04ebe8f23c691492faf4f7336528a34e72b1cbee/desktop/src)
+          NOTES
+          printf '\n\nZIP SHA-256  `%s`\n' "$(sha256sum "$zip" | cut -d' ' -f1)" >> notes.md
+          gh release create v1.1.1 "$zip" --target 04ebe8f23c691492faf4f7336528a34e72b1cbee --title '爆枪答题助手 1.1.1 · Windows x64' --notes-file notes.md
+          gh release download v1.1.1 --pattern "$zip" --dir verify
+          cmp "$zip" "verify/$zip"
