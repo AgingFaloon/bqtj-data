@@ -58,6 +58,15 @@ public static class Checks {
         Check(b.Solve(new Reading("不是游戏","真空","双持","精准","反制")).Green==0,"unknown");
         Check(b.Solve(new Reading("进入军队后需要多少贡献才能开启争霸？","100","1100","500","不需要")).Green==0,"digit");
         Check(b.Solve(new Reading("无尽模式首领可能掉落的物品是","腐蚀芯片","远古宝箱")).Green==0,"negation");
+
+        // Reuse of the manual question's options must not invert the effect.
+        var heal=new Reading("以下哪个英雄技能具有回复生命值的效果","吞噬","群体圣光","双持","狂暴");
+        var negative=new Reading("以下哪个英雄技能不具有回复生命值的效果",heal.Rows);
+        Check(Marks(b.Combine(heal,heal,null))=="YY--","positive healing despite #618");
+        Check(b.Combine(heal,negative,null).Green==0,"inconsistent effect polarity");
+        Check(Marks(b.Solve(new Reading("以下哪个英雄技能具有减少弹药消耗的效果","反制","金刚钻","狂暴","双持")))=="-YY-","positive ammo despite #619");
+        Check(b.Solve(new Reading("以下哪个英雄技能具有回复生命值和增加防御力的效果","吞噬","反击","双持","血盾")).Green==0,"multiple tags");
+        Check(b.Solve(new Reading("以下哪个英雄技能不具有回复生命值以外的效果","吞噬","反击","双持","血盾")).Green==0,"compound question");
     }
     static void Save(Form window,string path){
         using(Bitmap img=new Bitmap(window.Width,window.Height)){

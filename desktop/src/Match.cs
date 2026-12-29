@@ -105,8 +105,19 @@ public class Bank {
         var rows=read.Rows.Select(Key).ToArray();
         if(title.Length<3||rows.All(x=>x==""))return r;
         bool skills=title.Contains("技能")||title.Contains("英雄");
+        // An explicit effect question can share its options with a recorded
+        // question of the opposite polarity. Only use exact manual titles here.
+        var effectTags=skills?tags.Where(x=>title.Contains(x)).ToArray():new string[0];
+        bool effectQuestion=title.Contains("英雄技能") && effectTags.Length>0;
+        if(effectQuestion && (effectTags.Length!=1 ||
+            Regex.IsMatch(title,"以外|之外|除了|除去|除开|以下除|并非|并不|不是不|不一定|不可能不|和|以及|同时|或者|或是|也能|均可|都能|且")))
+            return new Result(read){Note="复合技能题请核对"};
+        bool explicitEffect=effectQuestion && Regex.IsMatch(title,
+            @"^(?:以下|下列|下面)?哪(?:一)?(?:个|种|项|些)英雄技能(?:不具有|不具备|具有|具备|没有|拥有|有|能|可以|可|不会|不能|无法|不带|不含)?"+
+            Regex.Escape(effectTags[0])+@"(?:的)?(?:效果|能力|作用)?$");
         var pool=new List<Tuple<Item,double,double>>();
         foreach(var q in Data.items){
+            if(q.manual && explicitEffect && title!=q.Title)continue;
             if(Math.Min(q.Title.Length,title.Length)<0.68*Math.Max(title.Length,q.Title.Length))continue;
             var sim=Sim(q.Title,title);
             if(sim<0.69)continue;
@@ -145,7 +156,7 @@ public class Bank {
             }
         }
         if(skills&&(top.Length==0||top[0].Item1.manual)){
-            string tag=tags.FirstOrDefault(x=>title.Contains(x));
+            string tag=effectTags.FirstOrDefault();
             if(tag!=null && byName.Keys.Intersect(rows).Count()>=1){
                 bool neg=Regex.IsMatch(title,"不具有|不具备|没有|不能|不可|不会|无法|不带|不含|不增加|不可以|无此");
                 if(!neg&&Regex.IsMatch(title,"不|无|没|非|除|错"))return new Result(read);

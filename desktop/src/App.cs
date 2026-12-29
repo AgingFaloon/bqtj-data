@@ -6,8 +6,8 @@ using System.Linq;
 using System.Diagnostics;
 using System.Threading.Tasks;
 
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.1.1.0")]
 
 namespace Bqtj {
 // Main console for the native assistant.
@@ -33,7 +33,7 @@ class Desk : Form {
 
     public Desk(Bank data,bool test){
         bank=data;z=Style.Zoom();
-        Text="爆枪答题助手  1.1";BackColor=Style.Bg;
+        Text="爆枪答题助手  1.1.1";BackColor=Style.Bg;
         AutoScaleMode=AutoScaleMode.None;DoubleBuffered=true;
         FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
         ClientSize=new Size((int)(408*z),(int)(526*z));
