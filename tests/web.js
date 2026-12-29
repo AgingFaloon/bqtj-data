@@ -1,8 +1,8 @@
 // Node 18+ 直接运行页面脚本，隔离网络和浏览器存储。
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
-process.chdir(__dirname);
-const html=fs.readFileSync('答题速查.html','utf8'), data=JSON.parse(fs.readFileSync('data.json'));
-assert.equal(html,fs.readFileSync('index.html','utf8'));
+process.chdir(require('node:path').resolve(__dirname,'..'));
+const html=fs.readFileSync('index.html','utf8'), data=JSON.parse(fs.readFileSync('data.json'));
+assert.equal(html.split('/*<<DATA>>*/').length,2);
 const ids=new Map([...html.matchAll(/ id="([^"]+)"/g)].map(([,id])=>[id,{
  value:'',innerHTML:'',children:[],classList:{toggle(){}},setAttribute(k,v){this[k]=v},
  insertAdjacentHTML(){},focus(){},select(){},showModal(){this.open=true},close(){this.open=false}

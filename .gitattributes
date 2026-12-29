@@ -1,2 +1,6 @@
-# 统一用 LF，避免 Windows 下 CRLF 造成每次重建都出现假差异
 * text=auto eol=lf
+*.ico binary
+*.dll binary
+*.exe binary
+*.onnx binary
+*.csv text eol=lf

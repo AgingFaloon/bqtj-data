@@ -2,6 +2,7 @@
 # 仅匹配 heroSkill 下的直接子技能，排除链接、成长嵌套和同名肉鸽技能。
 param([string]$XmlDir='', [switch]$Verify, [string]$Ref='main')
 $ErrorActionPreference='Stop'
+$base = Join-Path (Split-Path -Parent $PSScriptRoot) 'data'
 if ($Ref -notmatch '^(main|[0-9a-f]{40})$') { throw '上游版本无效' }
 function Read-ConfigXml([string]$file) {
     if ($XmlDir) {
@@ -41,7 +42,7 @@ foreach ($body in $hero.SelectNodes('/data/father/body[studyCnNameArr or p1Skill
         }
     }
 }
-$summary=Get-Content (Join-Path $PSScriptRoot '技能摘要.json') -Encoding utf8 -Raw | ConvertFrom-Json -AsHashtable
+$summary=Get-Content (Join-Path $base '技能摘要.json') -Encoding utf8 -Raw | ConvertFrom-Json -AsHashtable
 $defs=@{}
 foreach ($file in '286_XMLOut_heroSkillClass.bin','184_XMLOut_wenJieSkillClass.bin','327_XMLOut_yingSkillClass.bin','398_XMLOut_xinLingSkillClass.bin','126_XMLOut_doctorSkillClass.bin') {
     $doc=Read-ConfigXml $file
@@ -94,7 +95,7 @@ $lines=@('# 英雄技能效果表，自动生成。空标签不代表没有效�
 foreach($r in $rows){ $lines+=($r.n+'|'+($r.e -join ',')) }
 $results['英雄技能效果.txt']=$lines -join [char]10
 foreach ($key in $results.Keys) {
-    $path=Join-Path $PSScriptRoot $key
+    $path=Join-Path $base $key
     $s=$results[$key].Replace([string][char]13,'').TrimEnd()+[char]10
     if ($Verify) {
         if (!(Test-Path -LiteralPath $path) -or [IO.File]::ReadAllText($path).Replace([string][char]13,'') -cne $s) { throw "校验不一致 $key" }

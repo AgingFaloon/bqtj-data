@@ -8,7 +8,8 @@ param(
     [string]$GameDate = ''
 )
 $ErrorActionPreference = 'Stop'
-$base = Split-Path -Parent $MyInvocation.MyCommand.Path
+$root = Split-Path -Parent $PSScriptRoot
+$base = Join-Path $root 'data'
 $config = Get-Content (Join-Path $base 'version.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 if (-not $GameVer) { $GameVer = $config.gameVer }
 if (-not $GameDate) { $GameDate = $config.gameDate }
@@ -20,9 +21,8 @@ $manualPath = Join-Path $base '手加题库.txt'
 $skillPath = Join-Path $base '技能与奖励.json'
 $manualTitles = [Collections.Generic.HashSet[string]]::new()
 $mdPath   = Join-Path $base '爆枪突击_每日问答题库.md'
-$htmlPath = Join-Path $base '答题速查.html'
-$dataPath = Join-Path $base 'data.json'
-$indexPath = Join-Path $base 'index.html'
+$htmlPath = Join-Path $root 'index.html'
+$dataPath = Join-Path $root 'data.json'
 
 $label = @{ 'life'='第一卷'; 'life2'='第二卷'; 'life3'='第三卷'; 'life4'='第四卷'; 'life5'='第五卷'; 'life6'='第六卷'; 'other'='第七卷（机制补充）' }
 
@@ -180,5 +180,4 @@ foreach ($g in ($uniq | Group-Object 分卷)) {
 
 [IO.File]::WriteAllText($dataPath,(Json-Line $doc))
 [IO.File]::WriteAllText($htmlPath,$html)
-[IO.File]::WriteAllText($indexPath,$html)
 Write-Host "Plus 1.2 已生成 $ver · $($items.Count) 题 · $($skills.Count) 技能 · 更新源 $Repo"

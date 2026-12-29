@@ -9,3 +9,13 @@ _pr_test/
 contrib/
 
 旧版交接说明.md
+
+# 本地构建、可再生成的导出表和离线识别运行文件
+/data/爆枪突击_每日问答题库.md
+/data/英雄技能效果.txt
+/desktop/*.exe
+/desktop/*.dll
+/desktop/ocr/
+/desktop/licenses/
+/tests/desktop/test-*.exe
+*.zip

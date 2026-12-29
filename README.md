@@ -1,16 +1,14 @@
-# 爆枪突击 · 每日问答速查 Plus 1.2
+# 爆枪突击 · 每日问答
 
-[在线打开每日问答速查](https://agingfaloon.github.io/bqtj-data/)　·　[下载离线 HTML](https://github.com/AgingFaloon/bqtj-data/raw/refs/heads/main/index.html)　·　[下载完整项目](https://github.com/AgingFaloon/bqtj-data/archive/refs/heads/main.zip)
+[在线速查](https://agingfaloon.github.io/bqtj-data/)　·　[下载离线网页](https://github.com/AgingFaloon/bqtj-data/raw/refs/heads/main/index.html)　·　[下载 Windows 助手 1.1.1](https://github.com/AgingFaloon/bqtj-data/releases/download/v1.1.1/BQTJ-Assistant-1.1.1-win-x64.zip)
 
-双击 **答题速查.html** 或 **index.html** 即可。任选一个复制到其他电脑，离线也能用，无需安装程序。两份网页内容相同。
+**网页版 Plus 1.2** 支持按题干、答案、题号或技能检索。下载 `index.html` 后可直接双击，离线也能查题。试试输入 `#618` 或 `金刚钻 狂暴 反制`。
 
-## Windows 桌面助手 1.1.1
+**桌面助手 1.1.1** 适用于 Windows 10 / 11 x64。请从 [Releases](https://github.com/AgingFaloon/bqtj-data/releases/tag/v1.1.1) 下载 `BQTJ-Assistant-1.1.1-win-x64.zip`。完整解压后双击 **爆枪答题助手.exe**，保留两个 DLL 和 `ocr` 文件夹。右上角显示绿色「离线增强」后，打开游戏的「趣味问答」，让游戏窗口保持在前台。GitHub 的 Code → Download ZIP 只提供源码。
 
-[下载含桌面助手的完整 ZIP](https://github.com/AgingFaloon/bqtj-data/archive/refs/heads/main.zip)　·　[使用说明](desktop/使用说明.txt)　·　[桌面版源码](desktop/src/)
+助手在本机识别题干和选项，标出匹配项，由玩家自行勾选和提交。桌面版内置 619 道题和 65 项技能。网页版更新不会改变已安装的桌面版。程序未签名，使用前可在 [发布页](https://github.com/AgingFaloon/bqtj-data/releases/tag/v1.1.1) 核对 ZIP 的 SHA-256。
 
-在 Windows 10 或 11 x64 上完整解压，进入 `desktop`，双击 **爆枪答题助手.exe**。请保留同目录下的两个 DLL 和 `ocr` 文件夹。右上角显示绿色「离线增强」后，打开游戏的「趣味问答」，让游戏窗口保持在前台。
-
-助手在本机识别题干和选项，标出匹配项，由玩家自行勾选和提交。桌面版内置 619 道题和 65 项技能，使用构建时的题库快照。网页版的自动更新不会修改桌面版。
+[使用说明](desktop/使用说明.txt)　·　[桌面版源码](desktop/src/)　·　[组件来源](desktop/组件来源.txt)
 
 1.1.1 修复了第 618、619 题反向提问时沿用原选项导致的漏答。遇到多效果或排除式复合问法，助手无法可靠判断时不标绿，请自行核对。
 
@@ -48,29 +46,56 @@
 
 启动时先显示内嵌内容或经校验的本机缓存，设置中可关掉自动检查。只请求数据文件，不上传搜索内容。托管时优先尝试同目录 data.json，然后尝试 jsDelivr、GitHub Raw 和 Pages。独立版沿用 AgingFaloon/bqtj-data 的 main 分支。数据可刷新，页面代码升级需重新取得新版 HTML。
 
-发布时请一并更新同一版本的 index.html、答题速查.html 和 data.json。只在本机打开网页不会改写远端。若换仓库，构建时指定真实的 -Repo 用户名/仓库名。原 1.1 页能接收完整题库和标签，需使用 1.2 的页面才能看到扩展信息。
+发布时请一起更新 index.html 和 data.json。只在本机打开网页不会改写远端。若换仓库，构建时指定真实的 -Repo 用户名/仓库名。原 1.1 页能接收完整题库和标签，需使用 1.2 的页面才能看到扩展信息。
 
 schema 2 同步题目、技能、角色、说明和奖励。新版数据缺少技能或奖励将被拒绝。旧格式没有这些字段时，会保留现有扩展信息，并显示沿用的时间。校验还检查版本、日期、生成时间、重复项和字段完整性，阻止回退。更换版本或确定删题时，请核对后人工调整基线并重新发布完整页面。
 
 ## 维护与测试
 
-用 PowerShell 7 和 Node.js 18 或以上版本，在副本中操作。直接打开网页不需要运行脚本。
+网页和桌面版构建时共用根目录的 `data.json`。网页代码直接编辑 `index.html`，保留其中的自动生成数据区。在线地址和旧版客户端检查更新的地址保持不变。
+
+| 路径 | 用途 |
+| --- | --- |
+| [data/](data/) | 题库 CSV、补充题、手加题、技能、奖励、解析与版本信息 |
+| [data/archive/](data/archive/) | 可用于离线校验的两份 XML 快照 |
+| [desktop/](desktop/) | C# 源码、图标、使用说明和第三方组件来源 |
+| [scripts/](scripts/) | 网页构建、数据导入、桌面版编译 |
+| [tests/](tests/) | 网页自检、桌面版匹配测试、录屏测试和旧版对照代码 |
+
+### 网页与题库
+
+在仓库根目录使用 PowerShell 7 和 Node.js 18 或更高版本。
 
 ~~~powershell
-# 用随包 XML 只读校验两份问答库
-pwsh -NoProfile -File ./import-xml.ps1 -Local -Verify
-# 从本地维护文件生成完整页面及 JSON，并运行测试
-pwsh -NoProfile -File ./build.ps1
-node test.js
-# 指向上游仓库的 xml 目录，先核对再决定是否重建
-pwsh -NoProfile -File ./import-xml.ps1 -XmlDir ../bqtj-wiki-tools/xml -Verify
-pwsh -NoProfile -File ./import-xml.ps1 -XmlDir ../bqtj-wiki-tools/xml -Rebuild -Repo AgingFaloon/bqtj-data
+# 只读校验本地 XML 与现有题库
+pwsh -File ./scripts/import-xml.ps1 -Local -Verify
+# 重新生成网页、题库、CSV 和便于阅读的 Markdown 导出表
+pwsh -File ./scripts/build.ps1
+node ./tests/web.js
 ~~~
 
-- 日常改动编辑答题速查.html 的数据标记以外部分，index.html 为生成文件。主库来自 CSV 前六卷，机制卷来自补充题库_机制题.txt。手加题库.txt 的每行格式为 题干|正确项|其他项。相同题干不同答案或选项会停止构建。
-- 上游导入会覆盖 CSV、机制题和生成的技能文件。请保留手加题库.txt、题目解析.json、技能摘要.json。技能摘要按内部名和原始说明核对，原文变更后回退到清理后的新说明，按提示复核。技能与奖励.json 为构建输入，英雄技能效果.txt 为便于检查的导出表。
-- 无本地上游目录时可使用 pwsh -File ./import-xml.ps1 -Rebuild 联网拉取。自动任务按周一北京时间 11 时 17 分安排，从同一上游提交读取 XML。仅在启用 Actions 并允许写入的仓库执行发布。遇到抓取、构建、校验或测试失败会停止自动发布。确认新游戏版本后手工更新 version.json。
-- 测试使用 Node 模拟页面、存储和网络。覆盖全库题干排序、中文选词、搜索、技能、奖励、加载、精简模式和模拟更新。若上游移除原题、调整角色或标签，先核对变化再更新对应测试。
+主库取自 CSV 的前六卷，第七卷取自 `补充题库_机制题.txt` 与 `手加题库.txt`。手加题每行按 `题干|正确项|其他项` 填写。同题干的答案或选项冲突会中止构建。手加题、题目解析与技能摘要均在 `data/` 内单独维护。
+
+[题库自动同步](.github/workflows/update.yml) 每周一北京时间 11:17 从同一个上游提交导入数据，先校验再发布。改动同步脚本或工作流时会试跑，试跑不推送题库。确认新游戏版本后手动更新 `data/version.json`。生成的题库 Markdown、技能效果文本和临时 XML 仅供本地核对。
+
+如需手动导入，先在副本中执行。重建会更新 CSV、机制题、技能与奖励、页面和在线题库。技能说明原文变化时请复核摘要。若上游删题或修改标签，先核实再调整测试。
+
+~~~powershell
+pwsh -File ./scripts/import-xml.ps1 -XmlDir ../bqtj-wiki-tools/xml -Verify
+pwsh -File ./scripts/import-xml.ps1 -XmlDir ../bqtj-wiki-tools/xml -Rebuild -Repo AgingFaloon/bqtj-data
+node ./tests/web.js
+~~~
+
+### Windows 桌面助手
+
+需要 .NET Framework 4.8 和 Windows SDK。只运行匹配测试无需模型。要启用离线增强识别，请把发布包中的两个 DLL、`ocr/` 和 `licenses/` 复制到 `desktop/`。编译后的 EXE 也在这里。录屏测试可追加 `-Frames` 和样本目录，样本格式见[说明](desktop/使用说明.txt)。
+
+~~~powershell
+pwsh -File ./tests/desktop/测试匹配.ps1
+pwsh -File ./scripts/build-desktop.ps1 -Test
+~~~
+
+向玩家分发时请将 EXE、两份 DLL、`ocr/`、`licenses/` 和使用说明一起打包，附在对应版本的 Release。第三方许可和声明随完整包提供。
 
 ## 来源与版权
 

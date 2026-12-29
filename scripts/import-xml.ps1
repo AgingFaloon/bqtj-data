@@ -4,13 +4,13 @@
 #
 # 用法：
 #   # 1) 离线校验：用本地存档解析，逐条比对现有文件，只报告不写
-#   pwsh -File bqtj\import-xml.ps1 -Local -Verify
+#   pwsh -File ./scripts/import-xml.ps1 -Local -Verify
 #   # 2) 离线重建：解析本地 XML → 写 CSV / txt
-#   pwsh -File bqtj\import-xml.ps1 -Local
+#   pwsh -File ./scripts/import-xml.ps1 -Local
 #   # 3) 联网：拉最新 .bin → 写源文件 → 跑 build.ps1
-#   pwsh -File bqtj\import-xml.ps1 -Rebuild -Repo 用户名/bqtj-data
+#   pwsh -File ./scripts/import-xml.ps1 -Rebuild -Repo 用户名/bqtj-data
 #   # 4) 只处理其中一份
-#   pwsh -File bqtj\import-xml.ps1 -Local -Only other -Verify
+#   pwsh -File ./scripts/import-xml.ps1 -Local -Only other -Verify
 param(
     [ValidateSet('both','main','other')]
     [string]$Only = 'both',
@@ -23,7 +23,8 @@ param(
     [string]$GameDate = ''
 )
 $ErrorActionPreference = 'Stop'
-$base = Split-Path -Parent $MyInvocation.MyCommand.Path
+$base = Join-Path (Split-Path -Parent $PSScriptRoot) 'data'
+$archive = Join-Path $base 'archive'
 $config = Get-Content (Join-Path $base 'version.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 if (-not $GameVer) { $GameVer = $config.gameVer }
 if (-not $GameDate) { $GameDate = $config.gameDate }
@@ -49,7 +50,9 @@ function Get-AskXml {
         return [IO.File]::ReadAllText((Resolve-Path -LiteralPath (Join-Path $XmlDir $file)).Path)
     }
     if ($Local) {
-        $f = Get-ChildItem $base -Filter $LocalGlob | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        $f = Get-ChildItem -LiteralPath $archive -Filter $LocalGlob -File |
+            Sort-Object @{Expression={$_.Name -like '*_最新.xml'}; Descending=$true}, LastWriteTime -Descending |
+            Select-Object -First 1
         if (-not $f) { throw "本地找不到 $LocalGlob" }
         Write-Host "解析本地：$($f.Name)（$([math]::Round($f.Length/1024,1)) KB）"
         return [IO.File]::ReadAllText($f.FullName, [Text.Encoding]::UTF8)
@@ -169,24 +172,24 @@ if ($doOther) {
 }
 if ($Verify) {
     if ($fail) { throw "有 $fail 处校验失败" }
-    if ($XmlDir -and $Only -eq 'both') { & (Join-Path $base 'import-skills.ps1') -XmlDir $XmlDir -Verify }
+    if ($XmlDir -and $Only -eq 'both') { & (Join-Path $PSScriptRoot 'import-skills.ps1') -XmlDir $XmlDir -Verify }
     return
 }
 if ($doMain -and $mainRows.Count -lt 541) {throw '主库数量异常，停止导入'}
 if ($doOther -and $lines.Count -lt 76) {throw '机制题数量异常，停止导入'}
 if ($Rebuild -and (!$Local -or $XmlDir)) {
-    & (Join-Path $base 'import-skills.ps1') -XmlDir $XmlDir
+    & (Join-Path $PSScriptRoot 'import-skills.ps1') -XmlDir $XmlDir
 }
 if ($doMain) {
     $mainRows | Export-Csv -LiteralPath $csvPath -NoTypeInformation -Encoding $utf8bom
-    if (!$Local -or $XmlDir) { [IO.File]::WriteAllText((Join-Path $base '原始数据_lifeAskClass_最新.xml'),$mainText) }
+    if (!$Local -or $XmlDir) { [IO.File]::WriteAllText((Join-Path $archive '原始数据_lifeAskClass_最新.xml'),$mainText) }
 }
 if ($doOther) {
     [IO.File]::WriteAllText($txtPath,$out)
-    if (!$Local -or $XmlDir) { [IO.File]::WriteAllText((Join-Path $base '原始数据_otherAskClass_最新.xml'),$otherText) }
+    if (!$Local -or $XmlDir) { [IO.File]::WriteAllText((Join-Path $archive '原始数据_otherAskClass_最新.xml'),$otherText) }
 }
 if ($Rebuild) {
     $opts=@{GameVer=$GameVer;GameDate=$GameDate}
     if($Repo){$opts.Repo=$Repo}
-    & (Join-Path $base 'build.ps1') @opts
+    & (Join-Path $PSScriptRoot 'build.ps1') @opts
 }

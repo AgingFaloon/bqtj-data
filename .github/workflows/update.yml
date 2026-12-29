@@ -3,6 +3,13 @@ on:
   schedule:
     - cron: "17 3 * * 1"
   workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/update.yml'
+      - 'scripts/build.ps1'
+      - 'scripts/import-*.ps1'
+      - 'tests/web.js'
 
 permissions:
   contents: write
@@ -32,15 +39,16 @@ jobs:
         working-directory: project
         run: |
           $xml = (Resolve-Path ../wiki/xml).Path
-          ./import-xml.ps1 -XmlDir $xml -Rebuild -Repo $env:GITHUB_REPOSITORY
-          ./import-xml.ps1 -XmlDir $xml -Verify
+          ./scripts/import-xml.ps1 -XmlDir $xml -Rebuild -Repo $env:GITHUB_REPOSITORY
+          ./scripts/import-xml.ps1 -XmlDir $xml -Verify
       - name: 检查离线页面、技能筛选与在线升级兼容性
         working-directory: project
-        run: node test.js
+        run: node tests/web.js
       - name: 仅发布已校验的文件
+        if: github.event_name != 'push'
         working-directory: project
         run: |
-          git add -- data.json index.html 答题速查.html 技能与奖励.json 英雄技能效果.txt 补充题库_机制题.txt 爆枪突击_每日问答题库.csv 爆枪突击_每日问答题库.md
+          git add -- data.json index.html data/技能与奖励.json data/补充题库_机制题.txt data/爆枪突击_每日问答题库.csv
           if git diff --cached --quiet; then
             echo "无变化"
             exit 0

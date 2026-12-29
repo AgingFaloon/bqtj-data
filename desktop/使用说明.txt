@@ -1,13 +1,13 @@
 ﻿爆枪答题助手  1.1.1    |    Windows 10 / 11 x64
 
-本地修订 1.1.1
+版本 1.1.1
 
 保留原有的 619 道题和离线识别组件。修复第 618、619 题的反向问法与原题共用选项时漏答的问题。多效果、排除式复合问法无法可靠判断时不标绿。技能标签只是判断线索，请以当局题干和选项为准。后文录屏测试数据来自原版 1.1。
 
 首次使用
 
 1. 请先退出旧版。新版可以在这里直接运行。
-2. 在解压后的文件夹里双击「爆枪答题助手.exe」。
+2. 完整解压发布包后，在 BQTJ-Assistant-1.1.1 文件夹里双击「爆枪答题助手.exe」。
    请保留同目录的两个 DLL 和 ocr 文件夹。只复制 EXE 会失去增强识别。
 3. 窗口右上角从「加载中」变为绿色「离线增强」，表示中文识别模型已经加载。
 4. 打开游戏里的「趣味问答」，点一下游戏窗口，使游戏保持在前台。
@@ -70,10 +70,12 @@ Microsoft Visual C++ 2015–2022 运行库。增强识别只用 CPU，无需联�
 
 开发资料
 
-data.json 是构建时嵌入 EXE 的题库快照，数据参考 zzl-Jiang/bqtj-wiki-tools。
-src 含 C# 源码、图标及测试。Windows 上需要 .NET Framework 4.8 和 Windows SDK，
-在解压后的目录中用 PowerShell 运行 .\build.ps1 -Test 可执行匹配测试并重建。
-加上 -Frames 和测试目录路径可读取对应的录屏面板。样本见 src/Checks.cs。
+源码及构建步骤见 https://github.com/AgingFaloon/bqtj-data
+仓库根目录的 data.json 会在编译时嵌入程序。desktop/src 存放源码，tests/desktop 存放测试。
+从仓库根目录运行 pwsh -File ./scripts/build-desktop.ps1 -Test 可重建并测试。
+需要 .NET Framework 4.8 和 Windows SDK。测试录屏前，先将发布包中的两个 DLL、
+ocr 和 licenses 目录复制到仓库的 desktop 目录。
+加上 -Frames 和测试目录路径可读取对应的录屏面板。样本见 tests/desktop/Checks.cs。
 a、b 对应两段 12 月 29 日录屏，t 对应旧录屏，文件名后缀数字为秒数。
 .raw 输入为 600 × 580 的 BGRA 数据，每像素 4 字节。a、b 从 (452,362) 裁切，
-t 从 (440,360) 裁切。录屏和截帧均未打包。模型和组件来源见 licenses 目录。
+t 从 (440,360) 裁切。录屏和截帧均未打包。模型和组件来源见发布包的 licenses 目录。
